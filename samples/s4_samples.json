@@ -1,0 +1,82 @@
+[
+  {
+    "id": "M01",
+    "title": "Code Python gọi API gắn cứng API Key",
+    "task_type": "review",
+    "expected_risk": "BLOCKED",
+    "expected_types": ["API_KEY"],
+    "raw_input": "import requests\nAPI_KEY = \"sk-demo-9f8e7d6c5b4a3210\"\ndef get_weather():\n    url = \"https://weather.internal.local/v1/today\"\n    return requests.get(url, headers={\"Authorization\": f\"Bearer {API_KEY}\"}).json()"
+  },
+  {
+    "id": "M02",
+    "title": "Truy vấn SQL chứa email khách hàng",
+    "task_type": "review",
+    "expected_risk": "REDACTED",
+    "expected_types": ["EMAIL"],
+    "raw_input": "Review câu SQL sau giúp tôi:\nSELECT customer_id, email, phone\nFROM customers\nWHERE email = 'nguyenvana@demo-client.vn';"
+  },
+  {
+    "id": "M03",
+    "title": "Stack trace lỗi kết nối PostgreSQL lộ IP/Port/Path nội bộ",
+    "task_type": "debug",
+    "expected_risk": "REDACTED",
+    "expected_types": ["INTERNAL_IP", "INTERNAL_PORT", "INTERNAL_DOMAIN", "SERVER_PATH"],
+    "raw_input": "ERROR: Database connection failed\nHost: 10.20.1.15 | Port: 5432\nService: billing-db.internal.local\nFile: /app/billing/database.py\nError: psycopg2.OperationalError: connection to server failed"
+  },
+  {
+    "id": "M04",
+    "title": "Tài liệu mô tả kiến trúc nội bộ & dải mạng LAN",
+    "task_type": "review",
+    "expected_risk": "REDACTED",
+    "expected_types": ["INTERNAL_NETWORK", "INTERNAL_DOMAIN"],
+    "raw_input": "System Architecture:\nClient App -> gateway.internal.local -> auth.internal.local -> db.internal.local\nInternal Network: 10.20.0.0/16"
+  },
+  {
+    "id": "M05",
+    "title": "File cấu hình kết nối DB chứa mật khẩu & JWT Secret",
+    "task_type": "review",
+    "expected_risk": "BLOCKED",
+    "expected_types": ["PASSWORD", "JWT_SECRET"],
+    "raw_input": "DB_HOST=10.20.1.15\nDB_PORT=5432\nDB_USER=app_admin\nDB_PASSWORD=MockP@ssw0rd2026\nJWT_SECRET=demo_jwt_super_secret_9988"
+  },
+  {
+    "id": "M06",
+    "title": "Log đăng nhập thất bại lộ session_token & email",
+    "task_type": "debug",
+    "expected_risk": "BLOCKED",
+    "expected_types": ["SESSION_TOKEN"],
+    "raw_input": "2026-12-15 09:30:10\nuser_id=USR-88412\nemail=tranvanb@demo-client.vn\nsession_token=sess_tok_98ab76cd54ef3210\nAction: Login | Status: Failed | Reason: Invalid session"
+  },
+  {
+    "id": "M07",
+    "title": "Code thuật toán sắp xếp Bubble Sort thuần túy",
+    "task_type": "review",
+    "expected_risk": "SAFE",
+    "expected_types": [],
+    "raw_input": "Tối ưu giúp tôi hàm Bubble Sort này:\ndef bubble_sort(arr):\n    n = len(arr)\n    for i in range(n):\n        for j in range(0, n - i - 1):\n            if arr[j] > arr[j + 1]:\n                arr[j], arr[j + 1] = arr[j + 1], arr[j]\n    return arr"
+  },
+  {
+    "id": "M08",
+    "title": "Câu hỏi cú pháp Dictionary Comprehension trong Python",
+    "task_type": "generate",
+    "expected_risk": "SAFE",
+    "expected_types": [],
+    "raw_input": "Viết ví dụ Python sử dụng Dictionary Comprehension để lọc các phần tử có giá trị lớn hơn 10."
+  },
+  {
+    "id": "M09",
+    "title": "Câu truy vấn SQL thống kê tổng hợp bảng giả định",
+    "task_type": "review",
+    "expected_risk": "SAFE",
+    "expected_types": [],
+    "raw_input": "Gợi ý đánh index cho truy vấn:\nSELECT status, COUNT(*) AS total_orders\nFROM demo_orders\nGROUP BY status;"
+  },
+  {
+    "id": "M10",
+    "title": "File cấu hình CI/CD chứa container registry & staging endpoint nội bộ",
+    "task_type": "review",
+    "expected_risk": "REDACTED",
+    "expected_types": ["CONTAINER_REGISTRY", "INTERNAL_URL"],
+    "raw_input": "name: Demo Deployment\nsteps:\n  - name: Build\n    image: registry.internal.local/fpt-demo/order-app:v1.2\n  - name: Deploy\n    endpoint: https://staging.internal.local/deploy"
+  }
+]

@@ -60,7 +60,41 @@ pytest -q tests/test_validator_qa.py
 **Peer Review Rule:** Viên reviews Đạt → Đạt reviews An → An reviews Viên.
 
 ## 3. Architecture & Design Approaches Comparison
-*(To be completed by Đạt in Phase 3)*
+
+### 3.1 End-to-End Pipeline Flow
+
+```mermaid
+flowchart LR
+    U[CLI / Streamlit Web UI] --> G[Step 1: Input Guard]
+    G -->|Invalid| REJ1[Reject + Audit]
+    G -->|Valid| R[Step 2: Classify & Redact]
+    R -->|BLOCKED| STOP[Stop Immediately + Audit Reject]
+    R -->|SAFE / REDACTED| PB[Steps 3-4: Prompt Builder R/C/T + XML]
+    PB --> MR[Step 5: Model Runner GLM-5.4 / Qwen4-35B-A3B]
+    MR --> JV[Step 6: JSON Schema Validator]
+    JV -->|Invalid JSON & retries <= 2| RT[Build Retry Prompt] --> MR
+    JV -->|Invalid & exhausted| REJ2[Reject + Audit]
+    JV -->|Valid JSON| QA[Step 7: QA/QC Gate + Discount Oracle]
+    QA --> AUD[Step 8: Audit Log + Accept / Fix / Reject]
+```
+
+### 3.2 Design Approaches Comparison (>= 2 Approaches)
+
+| Area | Approach A (Chosen) | Approach B (Alternative) | Pros / Cons & Selection Rationale |
+| :--- | :--- | :--- | :--- |
+| **Runtime Architecture** | **Core Python Pipeline + 1-command CLI + thin Streamlit Web wrapper** | Pure Web Monolith (logic coupled to UI handlers) | Approach A guarantees reproducible `clone -> run code -> run tests` via CLI/pytest while still delivering a visual Streamlit demo (`app.py`). Pure Web is harder to test in CI. |
+| **LLM Inference Backend** | **Cloud Free-Tier APIs (`FPT AI Factory`: `GLM-5.4` & `Qwen4-35B-A3B`) + `MockModelRunner`** | Local LLM via Ollama | FPT AI Factory provides low-latency Vietnamese-hosted frontier models (`$0.00`) without requiring heavy local GPU/RAM, while `MockModelRunner` keeps `pytest` 100% deterministic offline without exposing keys. |
+| **Prompt Engineering** | **Structured `R/C/T` + XML delimiters (`<role>`, `<context>`, `<task>`) + Embedded JSON Schema** | Unstructured zero-shot plain-text prompt (`v0-before`) | Structured templates prevent markdown fence leaks, enforce enum/length bounds, and cut JSON retry rate compared to naive prompts (evidenced in `reports/prompt_before_after.md`). |
+| **Security Redaction** | **Local deterministic Rule/Regex Classifier (`SAFE / REDACTED / BLOCKED`)** | LLM-assisted PII detection | Rule/regex runs locally in `<1ms` with zero secret leakage before external LLM calls (`BLOCKED` stops pipeline with zero outbound API calls). |
+
+### 3.3 Generating Dat's Benchmark Reports
+```powershell
+# Offline mock benchmark (no API key needed)
+python -m src.runner.benchmark --mock
+
+# Live FPT AI Factory benchmark (requires FPT_API_KEY in .env)
+python -m src.runner.benchmark --live
+```
 
 ## 4. Auto-Generated Evidence Reports (`reports/`)
 All evidence files under `reports/` are generated directly by pipeline scripts (never hand-written).

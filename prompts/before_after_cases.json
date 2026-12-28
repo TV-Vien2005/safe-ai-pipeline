@@ -1,0 +1,36 @@
+[
+  {
+    "case_id": "BA-GEN-01",
+    "task_type": "generate",
+    "title": "Discount Calculation Function Generation",
+    "before_prompt": "Write a python function to calculate order discount: <1M 0%, 1-5M 5%, 5-10M 10%, >=10M 15%, holiday +5%, max 18%, round down, negative error.",
+    "input_text": "Write a Python function calculate_discount(order_value, order_date='01/02') -> int following the Discount Use Case rules: negative -> ValueError; <1,000,000 -> 0%; 1,000,000 to <5,000,000 -> 5%; 5,000,000 to <10,000,000 -> 10%; >=10,000,000 -> 15%; Holidays ('01/01', '30/04', '01/05', '02/09') add +5% only when order_value >= 1,000,000; cap total rate at 18%; round down discount amount to integer dong.",
+    "expected_improvements": [
+      "Eliminates markdown fences and conversational prose via embedded JSON schema",
+      "Enforces exact function signature calculate_discount(order_value, order_date='01/02') -> int",
+      "Prevents holiday bonus leak on orders < 1,000,000 and enforces ValueError on negative inputs"
+    ]
+  },
+  {
+    "case_id": "BA-DBG-01",
+    "task_type": "debug",
+    "title": "Fixing Buggy Discount Code (Missing Negative Check, Cap & Floor Rounding)",
+    "before_prompt": "Fix bugs in this python code:\ndef calculate_discount(order_value, order_date='01/02'):\n    rate = 15 if order_value >= 10000000 else (10 if order_value >= 5000000 else (5 if order_value >= 1000000 else 0))\n    if order_date in ['01/01', '30/04', '01/05', '02/09']:\n        rate += 5\n    return round(order_value * rate / 100)",
+    "input_text": "Debug and fix all defects in this Python function:\n\ndef calculate_discount(order_value, order_date='01/02'):\n    rate = 15 if order_value >= 10000000 else (10 if order_value >= 5000000 else (5 if order_value >= 1000000 else 0))\n    if order_date in ['01/01', '30/04', '01/05', '02/09']:\n        rate += 5\n    return round(order_value * rate / 100)",
+    "expected_improvements": [
+      "Structured issues_found array explicitly enumerates all 4 defects (negative value, holiday <1M, missing 18% cap, round vs floor)",
+      "Guaranteed valid JSON severity enum and bounded summary/explanation lengths"
+    ]
+  },
+  {
+    "case_id": "BA-REV-01",
+    "task_type": "review",
+    "title": "Security & Boundary Review of Discount Snippet",
+    "before_prompt": "Review this code:\ndef calculate_discount(order_value, order_date='01/02'):\n    if order_value < 0:\n        return 0\n    rate = 5 if order_value >= 1000000 else 0\n    return int(order_value * rate / 100)",
+    "input_text": "Review this discount implementation for business-logic gaps and edge-case bugs:\n\ndef calculate_discount(order_value, order_date='01/02'):\n    if order_value < 0:\n        return 0\n    rate = 5 if order_value >= 1000000 else 0\n    return int(order_value * rate / 100)",
+    "expected_improvements": [
+      "Outputs structured severity (HIGH) and itemized defect list in JSON",
+      "Provides complete corrected implementation meeting all Discount Oracle tiers"
+    ]
+  }
+]
