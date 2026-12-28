@@ -1,6 +1,6 @@
 # QA/QC Gate Report
 
-Generated: 2026-12-28T07:34:08.211826+00:00
+Generated: 2026-12-28T07:53:41.672866+00:00
 
 Every case records both Syntax and Logic status (Logic is NOT_RUN when no logic oracle applies).
 

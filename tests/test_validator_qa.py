@@ -1,4 +1,7 @@
 import json
+from pathlib import Path
+
+from streamlit.testing.v1 import AppTest
 
 from src.models import Decision, ErrorCategory
 from src.pipeline import run_pipeline
@@ -193,3 +196,35 @@ def test_pipeline_does_not_generate_evidence_reports(tmp_path, monkeypatch):
 
     assert result.stopped_at == "input_guard"
     assert not (tmp_path / "reports").exists()
+
+
+def test_blocked_streamlit_run_shows_stopped_and_refreshes_statistics(monkeypatch):
+    core_run_pipeline = run_pipeline
+    monkeypatch.setattr(
+        "src.pipeline.run_pipeline",
+        lambda request: core_run_pipeline(request, audit_path=None),
+    )
+    monkeypatch.setattr("src.qa.reporting.generate_evidence_reports", lambda: None)
+
+    app = AppTest.from_file(
+        Path(__file__).resolve().parents[1] / "app.py",
+        default_timeout=10,
+    ).run()
+    scenario = next(widget for widget in app.selectbox if widget.label == "Demo scenario")
+    scenario.select("Blocked").run()
+    load_demo = next(button for button in app.button if button.label == "Load demo")
+    load_demo.click().run()
+    run_pipeline_button = next(
+        button for button in app.button if button.label.endswith("Run secure pipeline")
+    )
+    run_pipeline_button.click().run()
+
+    model_mode = next(metric for metric in app.metric if metric.label == "Model mode")
+    activity = next(
+        element.value
+        for element in app.markdown
+        if "pipeline run(s)" in element.value
+    )
+    assert not app.exception
+    assert model_mode.value == "Stopped"
+    assert "1 pipeline run(s)" in activity

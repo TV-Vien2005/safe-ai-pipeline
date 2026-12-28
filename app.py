@@ -25,8 +25,9 @@ st.markdown(
     """
     <style>
     :root {
-        --primary: #3b82f6;
-        --primary-dark: #2563eb;
+        --primary: #60a5fa;
+        --primary-button: #1d4ed8;
+        --primary-dark: #1e40af;
         --surface: #111c2c;
         --surface-soft: #0d1726;
         --border: #1e2d42;
@@ -125,9 +126,9 @@ st.markdown(
         color: var(--text);
     }
     .stButton > button[kind="primary"] {
-        background: var(--primary);
+        background: var(--primary-button);
         color: #ffffff;
-        border: 1px solid var(--primary);
+        border: 1px solid var(--primary-button);
         box-shadow: 0 6px 18px rgba(37, 99, 235, 0.24);
     }
     .stButton > button[kind="primary"]:hover {
@@ -282,18 +283,6 @@ st.markdown(
         letter-spacing: 0.16em;
         margin: 18px 0 8px;
     }
-    .nav-item {
-        padding: 10px 12px;
-        margin: 3px 0;
-        border-radius: 8px;
-        color: #9bb1ce;
-        font-size: 0.86rem;
-    }
-    .nav-item-active {
-        background: #172e4d;
-        border-left: 3px solid #3b82f6;
-        color: #d7e8ff;
-    }
     [data-testid="stSidebar"] .stButton > button {
         justify-content: flex-start;
         width: 100%;
@@ -360,13 +349,6 @@ with st.sidebar:
         st.session_state["active_page"] = "dashboard"
         st.rerun()
 
-    st.markdown(
-        """
-        <div class="nav-item">⌘ &nbsp; AI Coding Assistant</div>
-        <div class="nav-item">⑂ &nbsp; Pipeline Monitor</div>
-        """,
-        unsafe_allow_html=True,
-    )
     if st.button(
         "✓  QA/QC Testing",
         key="navigate_qa",
@@ -374,11 +356,6 @@ with st.sidebar:
     ):
         st.session_state["active_page"] = "qa"
         st.rerun()
-
-    st.markdown(
-        '<div class="nav-item">▤ &nbsp; Audit Logs</div>',
-        unsafe_allow_html=True,
-    )
 
     st.divider()
     st.subheader("Cấu hình pipeline")
@@ -643,6 +620,7 @@ if run_clicked:
     st.session_state["pipeline_result"] = result_data
     st.session_state["pipeline_history"].insert(0, result_data)
     st.session_state["pipeline_history"] = st.session_state["pipeline_history"][:10]
+    st.rerun()
 
 result_data = st.session_state.get("pipeline_result")
 if result_data:
@@ -657,14 +635,24 @@ if result_data:
     decision = qa.get("decision", result_data["final_decision"])
     if hasattr(decision, "value"):
         decision = decision.value
+    stopped_before_model = result_data.get("stopped_at") in {
+        "input_guard",
+        "redact_blocked",
+    }
+    model_mode = (
+        "Stopped"
+        if stopped_before_model
+        else "Mock"
+        if model_response.get("is_mock")
+        else "Live"
+        if model_response
+        else "N/A"
+    )
 
     metric_columns = st.columns(4)
     metric_columns[0].metric("Decision", decision)
     metric_columns[1].metric("Retries", result_data["retry_count"])
-    metric_columns[2].metric(
-        "Model mode",
-        "Mock" if model_response.get("is_mock") else "Live",
-    )
+    metric_columns[2].metric("Model mode", model_mode)
     metric_columns[3].metric("Run ID", result_data["run_id"])
 
     if model_response:
