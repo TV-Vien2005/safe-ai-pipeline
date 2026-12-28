@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SafeAICodingAssistantOutput",
+  "description": "Shared JSON output contract between Prompt Builder (Dat) and Structured Output Validator (An). Enforces syntax, required fields, enums, and length constraints.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_type",
+    "summary",
+    "severity",
+    "code",
+    "explanation",
+    "issues_found"
+  ],
+  "properties": {
+    "task_type": {
+      "type": "string",
+      "enum": ["debug", "review", "generate"],
+      "description": "Coding task type matching the request."
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 200,
+      "description": "Concise one-line summary (5 to 200 characters)."
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "description": "Risk/severity level of findings or complexity."
+    },
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "Generated or fixed Python source code (pure Python, no markdown fences). For Discount use case, must define: def calculate_discount(order_value, order_date='01/02') -> int."
+    },
+    "explanation": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 600,
+      "description": "Brief technical explanation (5 to 600 characters)."
+    },
+    "issues_found": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "description": "List of bugs/issues found (empty array [] if none)."
+    }
+  }
+}
