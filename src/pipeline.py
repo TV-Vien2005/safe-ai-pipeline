@@ -30,7 +30,7 @@ from src.models import (
 from src.prompt.prompt_builder import build_prompt, build_retry_prompt
 from src.qa.qa_gate import evaluate_qa
 from src.redact.redactor import classify_and_redact
-from src.runner.model_runner import run_model
+from src.runner.model_runner import resolve_fpt_config, run_model
 from src.validator.json_validator import validate_output
 
 
@@ -144,8 +144,15 @@ def run_pipeline(
     )
 
     stopped_at = "json_validator_exhausted" if not validation.is_valid else "completed"
+    if model_response.is_mock:
+        tool_label = f"MockRunner ({request.model_name})"
+    else:
+        _, live_url, live_aliases = resolve_fpt_config()
+        provider = "Groq API" if "groq" in live_url.lower() else "FPT AI Factory"
+        resolved_model = live_aliases.get(request.model_name, request.model_name)
+        tool_label = f"{provider} ({resolved_model})"
     attribution = AIAttribution(
-        tool_and_model=f"FPT AI Factory ({request.model_name})" if not model_response.is_mock else f"MockRunner ({request.model_name})",
+        tool_and_model=tool_label,
         purpose=f"Automated coding assistance ({request.task_type}) via template {prompt_bundle.template_id}",
         ai_generated_scope="Structured JSON analysis, explanation, and code proposal",
         human_edited_and_verified=f"Automated JSON schema validation + QA/QC Gate ({qa.decision.value}); human reviewer verifies final output.",

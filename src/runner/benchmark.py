@@ -24,7 +24,7 @@ from src.prompt.prompt_builder import (
     build_retry_prompt,
     load_before_after_cases,
 )
-from src.runner.model_runner import SUPPORTED_MODELS, run_model
+from src.runner.model_runner import SUPPORTED_MODELS, resolve_fpt_config, run_model
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 REPORTS_DIR = PROJECT_ROOT / "reports"
@@ -143,7 +143,14 @@ def generate_reports(
     reports_dir.mkdir(parents=True, exist_ok=True)
     cases = load_before_after_cases()
     timestamp = utc_now_iso()
-    mode_label = "OFFLINE MOCK (`--mock`)" if use_mock else "LIVE FPT AI FACTORY (`--live`)"
+    _, live_base_url, live_aliases = resolve_fpt_config()
+    if use_mock:
+        mode_label = "OFFLINE MOCK (`--mock`)"
+        display_names = {m: m for m in models}
+    else:
+        provider = "Groq OpenAI-Compatible API" if "groq" in live_base_url.lower() else "FPT AI Factory"
+        mode_label = f"LIVE {provider} (`--live`, endpoint `{live_base_url}`)"
+        display_names = {m: live_aliases.get(m, m) for m in models}
 
     # 1. Model comparison across generate / debug / review using After (v1) templates
     model_rows: list[dict[str, Any]] = []
@@ -161,6 +168,7 @@ def generate_reports(
                 use_mock=use_mock,
             )
             res["case_id"] = case["case_id"]
+            res["display_model"] = display_names[model_name]
             model_rows.append(res)
             if not use_mock:
                 time.sleep(2.0)
@@ -175,11 +183,12 @@ def generate_reports(
         avg_retry = round(sum(r["retries"] for r in subset) / max(1, len(subset)), 2)
         pct = round(100.0 * valid_count / max(1, len(subset)), 1)
         summary_lines.append(
-            f"| `{model_name}` | {valid_count}/{len(subset)} ({pct}%) | {avg_lat} ms | {tot_tok} | {avg_retry} |"
+            f"| `{display_names[model_name]}` | {valid_count}/{len(subset)} ({pct}%) | {avg_lat} ms | {tot_tok} | {avg_retry} |"
         )
 
+    title_models = " vs ".join(f"`{display_names[m]}`" for m in models)
     model_md = [
-        "# Model Comparison Report (`GLM-5.4` vs `Qwen4-35B-A3B`)",
+        f"# Model Comparison Report ({title_models})",
         "",
         f"- **Generated at (UTC):** `{timestamp}`",
         f"- **Execution mode:** {mode_label}",
@@ -200,7 +209,7 @@ def generate_reports(
         status = "PASS" if r["json_valid"] else f"FAIL ({', '.join(r['error_types'])})"
         note = " ".join((r["error"] or "OK").split())[:140]
         model_md.append(
-            f"| {r['case_id']} | `{r['task_type']}` | `{r['model_name']}` | {status} | "
+            f"| {r['case_id']} | `{r['task_type']}` | `{r['display_model']}` | {status} | "
             f"{r['retries']} | {r['latency_ms']} | {r['input_tokens']}/{r['output_tokens']} | {note} |"
         )
 
@@ -211,6 +220,7 @@ def generate_reports(
     ba_rows: list[dict[str, Any]] = []
     # Prefer Qwen4-35B-A3B if available since GLM-5.4 sees higher 529 load on free tier, or fallback cleanly
     primary_model = "Qwen4-35B-A3B" if "Qwen4-35B-A3B" in models else models[0]
+    primary_display = display_names[primary_model]
     for case in cases:
         before_bundle = build_naive_before_prompt(case["task_type"], case["before_prompt"])
         after_bundle = build_prompt(case["task_type"], case["input_text"], template_version="v1")
@@ -240,7 +250,7 @@ def generate_reports(
         "# Prompt Engineering Before / After Report",
         "",
         f"- **Generated at (UTC):** `{timestamp}`",
-        f"- **Benchmark Model:** `{primary_model}` ({mode_label})",
+        f"- **Benchmark Model:** `{primary_display}` ({mode_label})",
         "- **Comparison:** Unstructured `v0-before` prompt vs Structured `v1` (`R/C/T` + XML tags + embedded JSON Schema)",
         "",
         "## 1. Overall Impact (Single-Shot JSON Validity without Retry)",

@@ -326,7 +326,7 @@ class FPTModelRunner:
         env_key, env_url, env_aliases = resolve_fpt_config()
         self.api_key = env_key if api_key is None else api_key
         self.base_url = (env_url if base_url is None else base_url).rstrip("/")
-        self.model_aliases = env_aliases
+        self.model_aliases = {} if base_url is not None else env_aliases
         self.timeout = timeout
         self.http_retries = http_retries
         self.backoff_seconds = backoff_seconds
