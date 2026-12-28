@@ -11,13 +11,60 @@ from src.pipeline import run_pipeline
 from src.qa.reporting import generate_evidence_reports
 
 AUDIT_PATH = Path("reports/audit_log.jsonl")
+REDACTION_REPORT_PATH = Path("reports/redaction_report.md")
+MODEL_REPORT_PATH = Path("reports/model_comparison.md")
+PROMPT_BA_REPORT_PATH = Path("reports/prompt_before_after.md")
 JSON_REPORT_PATH = Path("reports/json_validation_report.md")
 QA_REPORT_PATH = Path("reports/qa_report.md")
-DEMO_INPUTS = {
-    "Safe": "Generate a Python function that returns the larger of two integers.",
-    "Redacted": "Review this request for dev@example.com; call 0912345678.",
-    "Blocked": 'Please review this code: API_KEY = "sk-demo-9f8e7d6c5b4a3210".',
+
+DEMO_SCENARIOS = {
+    "Safe": {
+        "task": "generate",
+        "oracle": True,
+        "input": (
+            "Write a Python function calculate_discount(order_value, order_date='01/02') -> int "
+            "following the Discount rules: negative -> ValueError; <1M -> 0%; 1M to <5M -> 5%; "
+            "5M to <10M -> 10%; >=10M -> 15%; holidays (01/01, 30/04, 01/05, 02/09) +5% if >=1M; "
+            "cap 18%; round discount amount down to integer dong."
+        ),
+    },
+    "Redacted": {
+        "task": "review",
+        "oracle": True,
+        "input": (
+            "Review this Discount function for dev@example.com (phone 0912345678, host 10.20.1.15):\n"
+            "def calculate_discount(order_value, order_date='01/02'):\n"
+            "    if order_value < 0:\n"
+            "        raise ValueError('negative')\n"
+            "    rate = 15 if order_value >= 10_000_000 else 5\n"
+            "    return int(order_value * rate // 100)\n"
+        ),
+    },
+    "Blocked": {
+        "task": "review",
+        "oracle": False,
+        "input": 'Please review this code: API_KEY = "sk-demo-9f8e7d6c5b4a3210".',
+    },
 }
+DEMO_INPUTS = {name: cfg["input"] for name, cfg in DEMO_SCENARIOS.items()}
+
+
+def _arrow_safe_oracle_rows(rows: list[dict]) -> list[dict[str, str]]:
+    """Cast mixed int/str/None oracle fields to str to prevent PyArrow conversion warnings."""
+    safe_rows: list[dict[str, str]] = []
+    for row in rows:
+        safe_rows.append(
+            {
+                "Case": str(row.get("case_name", "")),
+                "Order Value": str(row.get("order_value", "")),
+                "Date": str(row.get("order_date", "")),
+                "Expected": str(row.get("expected", "")),
+                "Actual": str(row.get("actual", "")),
+                "Passed": "PASS" if row.get("passed") else "FAIL",
+                "Error": str(row.get("error", "")),
+            }
+        )
+    return safe_rows
 
 st.set_page_config(page_title="Safe AI Coding Assistant", layout="wide")
 
@@ -323,10 +370,24 @@ st.markdown(
 
 if "request_input" not in st.session_state:
     st.session_state["request_input"] = DEMO_INPUTS["Safe"]
+if "task_type_select" not in st.session_state:
+    st.session_state["task_type_select"] = DEMO_SCENARIOS["Safe"]["task"]
+if "run_oracle_checkbox" not in st.session_state:
+    st.session_state["run_oracle_checkbox"] = DEMO_SCENARIOS["Safe"]["oracle"]
+if "demo_scenario_select" not in st.session_state:
+    st.session_state["demo_scenario_select"] = "Safe"
 if "pipeline_history" not in st.session_state:
     st.session_state["pipeline_history"] = []
 if "active_page" not in st.session_state:
     st.session_state["active_page"] = "dashboard"
+
+
+def _apply_selected_demo() -> None:
+    chosen = st.session_state.get("demo_scenario_select", "Safe")
+    cfg = DEMO_SCENARIOS[chosen]
+    st.session_state["request_input"] = cfg["input"]
+    st.session_state["task_type_select"] = cfg["task"]
+    st.session_state["run_oracle_checkbox"] = cfg["oracle"]
 
 with st.sidebar:
     st.markdown(
@@ -357,18 +418,32 @@ with st.sidebar:
         st.session_state["active_page"] = "qa"
         st.rerun()
 
+    if st.button(
+        "📄  Evidence Reports",
+        key="navigate_reports",
+        type="primary" if st.session_state["active_page"] == "reports" else "secondary",
+    ):
+        st.session_state["active_page"] = "reports"
+        st.rerun()
+
     st.divider()
     st.subheader("Cấu hình pipeline")
-    task_type = st.selectbox("Task", ("debug", "review", "generate"))
+    task_type = st.selectbox("Task", ("debug", "review", "generate"), key="task_type_select")
     model_name = st.selectbox("Model", ("GLM-5.4", "Qwen4-35B-A3B"))
     use_mock = st.checkbox("Use offline mock runner", value=True)
-    run_oracle = st.checkbox("Run Discount Test Oracle", value=True)
+    run_oracle = st.checkbox("Run Discount Test Oracle", key="run_oracle_checkbox")
     max_retries = st.number_input("Maximum JSON retries", min_value=0, max_value=5, value=2)
-    st.caption("The current core model runner returns its offline mock response.")
+    if use_mock:
+        st.caption("Chế độ Mock (offline, không cần API key).")
+    else:
+        st.caption("Chế độ LIVE (gọi FPT AI Factory qua FPT_API_KEY trong .env).")
 
     st.divider()
     st.subheader("Báo cáo")
     for label, path in (
+        ("Redaction report", REDACTION_REPORT_PATH),
+        ("Model comparison", MODEL_REPORT_PATH),
+        ("Prompt Before/After", PROMPT_BA_REPORT_PATH),
         ("JSON validation", JSON_REPORT_PATH),
         ("QA report", QA_REPORT_PATH),
         ("Audit log", AUDIT_PATH),
@@ -379,7 +454,7 @@ with st.sidebar:
                 data=path.read_bytes(),
                 file_name=path.name,
                 mime="text/plain",
-                use_container_width=True,
+                width="stretch",
             )
 
 decisions = []
@@ -404,6 +479,40 @@ active_providers = len(
         if (item.get("model_response") or {}).get("model_name")
     }
 )
+
+if st.session_state["active_page"] == "reports":
+    st.markdown(
+        '<div class="eyebrow">EVIDENCE &nbsp;/&nbsp; AUTO-GENERATED REPORTS</div>',
+        unsafe_allow_html=True,
+    )
+    st.title("Evidence Reports")
+    st.markdown(
+        '<p style="color:#8ba2c1;">Toàn bộ báo cáo dưới đây được sinh tự động từ các script pipeline trong thư mục <code>reports/</code>.</p>',
+        unsafe_allow_html=True,
+    )
+    report_tabs = st.tabs(
+        ("Redaction (10 S4)", "Model Comparison", "Prompt Before/After", "JSON Validation", "QA/QC Gate")
+    )
+    for tab, report_path in zip(
+        report_tabs,
+        (
+            REDACTION_REPORT_PATH,
+            MODEL_REPORT_PATH,
+            PROMPT_BA_REPORT_PATH,
+            JSON_REPORT_PATH,
+            QA_REPORT_PATH,
+        ),
+    ):
+        with tab:
+            if report_path.exists():
+                st.markdown(report_path.read_text(encoding="utf-8"))
+            else:
+                st.info(f"Chưa tìm thấy `{report_path.as_posix()}`.")
+
+    if st.button("← Back to Dashboard", key="reports_back_to_dashboard"):
+        st.session_state["active_page"] = "dashboard"
+        st.rerun()
+    st.stop()
 
 if st.session_state["active_page"] == "qa":
     st.markdown(
@@ -450,7 +559,7 @@ if st.session_state["active_page"] == "qa":
             )
 
         st.subheader("Recent QA results")
-        st.dataframe(qa_rows, use_container_width=True, hide_index=True)
+        st.dataframe(qa_rows, width="stretch", hide_index=True)
 
         latest = qa_history[0]
         latest_qa = latest.get("qa") or {}
@@ -468,7 +577,11 @@ if st.session_state["active_page"] == "qa":
             st.write(latest_qa.get("reason") or "No additional QA details.")
             if latest_qa.get("oracle_results"):
                 st.markdown("**Discount Oracle test cases**")
-                st.dataframe(latest_qa["oracle_results"], use_container_width=True)
+                st.dataframe(
+                    _arrow_safe_oracle_rows(latest_qa["oracle_results"]),
+                    width="stretch",
+                    hide_index=True,
+                )
         else:
             st.info("Lượt chạy mới nhất chưa có dữ liệu QA.")
 
@@ -540,17 +653,15 @@ with assistant_column:
     )
     scenario_column, load_column = st.columns([3, 1])
     with scenario_column:
-        scenario = st.selectbox("Demo scenario", tuple(DEMO_INPUTS))
+        st.selectbox("Demo scenario", tuple(DEMO_INPUTS), key="demo_scenario_select")
     with load_column:
         st.markdown("<div style='height:28px'></div>", unsafe_allow_html=True)
-        if st.button("Load demo", use_container_width=True):
-            st.session_state["request_input"] = DEMO_INPUTS[scenario]
-            st.rerun()
+        st.button("Load demo", width="stretch", on_click=_apply_selected_demo)
     raw_input = st.text_area("Request or code", key="request_input", height=180)
     run_clicked = st.button(
         "▶  Run secure pipeline",
         type="primary",
-        use_container_width=True,
+        width="stretch",
     )
 
 with process_column:
@@ -686,7 +797,7 @@ if result_data:
             if validation["parsed_json"] is not None:
                 st.json(validation["parsed_json"])
             if validation["errors"]:
-                st.dataframe(validation["errors"], use_container_width=True)
+                st.dataframe(validation["errors"], width="stretch", hide_index=True)
             st.write("Valid:", validation["is_valid"])
         elif model_response:
             st.code(model_response["raw_text"], language="json")
@@ -706,7 +817,11 @@ if result_data:
             )
             st.write(qa["reason"])
             if qa["oracle_results"]:
-                st.dataframe(qa["oracle_results"], use_container_width=True)
+                st.dataframe(
+                    _arrow_safe_oracle_rows(qa["oracle_results"]),
+                    width="stretch",
+                    hide_index=True,
+                )
         else:
             st.write(f"Decision: {decision}")
             st.write(f"Stopped at: {result_data['stopped_at']}")

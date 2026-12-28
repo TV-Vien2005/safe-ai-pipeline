@@ -1,6 +1,6 @@
 # QA/QC Gate Report
 
-Generated: 2026-12-28T07:53:41.672866+00:00
+Generated: 2026-12-28T08:42:09.655011+00:00
 
 Every case records both Syntax and Logic status (Logic is NOT_RUN when no logic oracle applies).
 
@@ -14,9 +14,9 @@ Every case records both Syntax and Logic status (Logic is NOT_RUN when no logic 
 
 ## Demo scenarios
 
-- **safe**: ordinary coding request; the pipeline should proceed without redaction.
-- **redacted**: a request containing a sample email and credential assignment; the redacted text is sent onward.
-- **blocked**: a request marked confidential or containing private-key material; the pipeline stops before model execution.
+- **safe**: ordinary coding request (Discount Use Case); the pipeline proceeds without redaction.
+- **redacted**: a request containing PII or internal infrastructure (e.g., email, phone, private IP); sensitive tokens are replaced with `<PLACEHOLDER>` before calling the LLM.
+- **blocked**: a request containing prohibited secrets/credentials (e.g., API key, password, session token, private key); the pipeline stops immediately before model execution.
 
 - Runs in this report: 5
 - Decisions: ACCEPT=2, FIX=2, REJECT=1
