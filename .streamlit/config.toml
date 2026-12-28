@@ -1,0 +1,22 @@
+[theme]
+base = "dark"
+primaryColor = "#1D4ED8"
+backgroundColor = "#0A1220"
+secondaryBackgroundColor = "#111C2C"
+textColor = "#EDF4FF"
+borderColor = "#2A3C55"
+codeBackgroundColor = "#0D1726"
+codeTextColor = "#EDF4FF"
+dataframeBorderColor = "#2A3C55"
+dataframeHeaderBackgroundColor = "#17263A"
+dataframeHeaderTextColor = "#F8FBFF"
+
+[theme.sidebar]
+backgroundColor = "#0C1524"
+secondaryBackgroundColor = "#111E30"
+textColor = "#EDF4FF"
+borderColor = "#2A3C55"
+codeBackgroundColor = "#111E30"
+codeTextColor = "#EDF4FF"
+primaryColor = "#1D4ED8"
+linkColor = "#93C5FD"

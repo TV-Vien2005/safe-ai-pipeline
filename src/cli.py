@@ -17,6 +17,7 @@ from pathlib import Path
 from src.audit.audit_logger import DEFAULT_AUDIT_PATH, load_audit_records, summarize_audit
 from src.models import PipelineRequest
 from src.pipeline import run_pipeline
+from src.qa.reporting import generate_evidence_reports
 from src.redact.report_generator import DEFAULT_REPORT_PATH, generate_redaction_report
 
 
@@ -81,6 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         max_retries=args.max_retries,
     )
     result = run_pipeline(request, audit_path=audit_path)
+    generate_evidence_reports()
     print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     return 0
 
