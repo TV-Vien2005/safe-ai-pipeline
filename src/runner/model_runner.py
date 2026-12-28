@@ -1,7 +1,7 @@
-"""Step 5: Model Runner for FPT AI Factory (GLM-5.4 & Qwen4-35B-A3B) + Mock (Owner: Dat).
+"""Step 5: Model Runner for Groq Cloud (openai/gpt-oss-120b & openai/gpt-oss-20b) + Mock (Owner: Dat).
 
 Supports:
-- Live execution against FPT AI Factory OpenAI-compatible endpoint (via `openai` SDK when installed,
+- Live execution against Groq OpenAI-compatible endpoint (via `openai` SDK when installed,
   or `httpx` / `urllib` fallback using identical /chat/completions request & response contract).
 - Offline deterministic MockModelRunner (`use_mock=True`) covering debug / review / generate tasks,
   before/after prompt sensitivity, and bounded JSON-retry recovery for automated tests.
@@ -30,8 +30,8 @@ try:
 except ImportError:  # pragma: no cover
     httpx = None  # type: ignore[assignment]
 
-DEFAULT_FPT_BASE_URL = "https://token-api.fpt.ai"
-SUPPORTED_MODELS = ("GLM-5.4", "Qwen4-35B-A3B")
+DEFAULT_FPT_BASE_URL = "https://api.groq.com/openai/v1"
+SUPPORTED_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 
 CANONICAL_DISCOUNT_CODE = (
     "def calculate_discount(order_value, order_date='01/02'):\n"
@@ -79,13 +79,13 @@ def _estimate_token_count(text: str) -> int:
 
 
 def resolve_fpt_config() -> tuple[str, str, dict[str, str]]:
-    """Load FPT AI Factory API key, base URL, and configured model aliases from .env/environment."""
+    """Load Groq / OpenAI-compatible API key, base URL, and configured model aliases from .env/environment."""
     load_dotenv(override=False)
-    api_key = (os.getenv("FPT_API_KEY") or "").strip()
+    api_key = (os.getenv("FPT_API_KEY") or os.getenv("GROQ_API_KEY") or "").strip()
     base_url = (os.getenv("FPT_BASE_URL") or DEFAULT_FPT_BASE_URL).strip().rstrip("/")
     model_aliases = {
-        "GLM-5.4": (os.getenv("FPT_MODEL_1") or "GLM-5.4").strip(),
-        "Qwen4-35B-A3B": (os.getenv("FPT_MODEL_2") or "Qwen4-35B-A3B").strip(),
+        "openai/gpt-oss-120b": (os.getenv("FPT_MODEL_1") or "openai/gpt-oss-120b").strip(),
+        "openai/gpt-oss-20b": (os.getenv("FPT_MODEL_2") or "openai/gpt-oss-20b").strip(),
     }
     return api_key, base_url, model_aliases
 
@@ -98,12 +98,12 @@ def _is_placeholder_key(api_key: str) -> bool:
 
 
 class MockModelRunner:
-    """Deterministic offline simulator for GLM-5.4 & Qwen4-35B-A3B."""
+    """Deterministic offline simulator for openai/gpt-oss-120b & openai/gpt-oss-20b."""
 
     def generate(
         self,
         prompt: PromptBundle,
-        model_name: str = "GLM-5.4",
+        model_name: str = "openai/gpt-oss-120b",
         task_type: str = "generate",
     ) -> ModelResponse:
         start = time.perf_counter()
@@ -138,7 +138,7 @@ class MockModelRunner:
 
         # Simulate realistic Before (unstructured) vs After (R/C/T + XML + Schema) behavior
         if is_before_prompt:
-            if model_name == "GLM-5.4":
+            if "120b" in model_name:
                 raw_text = (
                     "Here is the Python function you requested:\n"
                     "```python\n"
@@ -180,8 +180,8 @@ class MockModelRunner:
         }
         severity_by_task = {"generate": "LOW", "debug": "HIGH", "review": "HIGH"}
 
-        # Differentiate mock latency/tokens/subtle quality between GLM-5.4 and Qwen4-35B-A3B
-        if "Qwen" in model_name:
+        # Differentiate mock latency/tokens/subtle quality between 120b and 20b models
+        if "20b" in model_name or "Qwen" in model_name:
             latency = 14.8
             code_to_return = CANONICAL_DISCOUNT_CODE
             summary = f"[MOCK:{model_name}] Completed {task_type} task with full Discount rule coverage."
@@ -311,9 +311,9 @@ def _call_via_http(
 
 
 class FPTModelRunner:
-    """Live runner calling FPT AI Factory serverless inference (GLM-5.4 & Qwen4-35B-A3B)."""
+    """Live runner calling Groq / OpenAI-compatible serverless inference (openai/gpt-oss-120b & openai/gpt-oss-20b)."""
 
-    TRANSIENT_HTTP_CODES = ("401", "429", "500", "502", "503", "504", "529")
+    TRANSIENT_HTTP_CODES = ("429", "500", "502", "503", "504", "529")
 
     def __init__(
         self,
@@ -337,7 +337,7 @@ class FPTModelRunner:
         msg = str(exc)
         return any(f"'{code}" in msg or f" {code} " in msg for code in self.TRANSIENT_HTTP_CODES)
 
-    def generate(self, prompt: PromptBundle, model_name: str = "GLM-5.4") -> ModelResponse:
+    def generate(self, prompt: PromptBundle, model_name: str = "openai/gpt-oss-120b") -> ModelResponse:
         if _is_placeholder_key(self.api_key):
             return ModelResponse(
                 model_name=model_name,
@@ -402,7 +402,7 @@ class FPTModelRunner:
 
 def run_model(
     prompt: PromptBundle,
-    model_name: str = "GLM-5.4",
+    model_name: str = "openai/gpt-oss-120b",
     use_mock: bool = False,
     task_type: str = "generate",
 ) -> ModelResponse:

@@ -1,4 +1,4 @@
-"""Model Runner & Benchmark suite for FPT AI Factory & Mock Provider (Owner: Dat)."""
+"""Model Runner & Benchmark suite for Groq Cloud & Mock Provider (Owner: Dat)."""
 
 from src.runner.model_runner import (
     DEFAULT_FPT_BASE_URL,

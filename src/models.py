@@ -16,17 +16,10 @@ from typing import Any
 DISCOUNT_FUNCTION_NAME = "calculate_discount"
 DISCOUNT_SIGNATURE_DOC = (
     "def calculate_discount(order_value: int | float, order_date: str = '01/02') -> int:\n"
-    "    '''Return discount amount in VND (rounded down to integer dong).\n"
-    "    Rules:\n"
-    "    - Negative order_value -> raise ValueError\n"
-    "    - 0 <= order_value < 1_000_000 -> 0%\n"
-    "    - 1_000_000 <= order_value < 5_000_000 -> 5%\n"
-    "    - 5_000_000 <= order_value < 10_000_000 -> 10%\n"
-    "    - order_value >= 10_000_000 -> 15%\n"
-    "    - Holidays ('01/01', '30/04', '01/05', '02/09'): +5% if order_value >= 1_000_000\n"
-    "    - Max total discount cap: 18%\n"
-    "    - Round down discount amount to integer dong.\n"
-    "    '''"
+    "    # Negative -> ValueError; <1M:0%; 1-<5M:5%; 5-<10M:10%; >=10M:15%; "
+    "holidays ('01/01','30/04','01/05','02/09' via str(order_date).strip()[:5]): +5% if >=1M; "
+    "cap 18%; round down int((order_value * rate) // 100). "
+    "No docstrings/long strings (>120 chars), no 'from ... import ...', no decimal/frozenset."
 )
 
 
@@ -59,7 +52,7 @@ class Decision(str, Enum):
 class PipelineRequest:
     task_type: str  # "debug" | "review" | "generate"
     raw_input: str
-    model_name: str = "GLM-5.4"
+    model_name: str = "openai/gpt-oss-120b"
     template_version: str = "v1"
     use_mock: bool = False
     run_discount_oracle: bool = False

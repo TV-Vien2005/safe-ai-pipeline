@@ -88,7 +88,7 @@ def test_bounded_retry_recovers_once_and_rejects_on_exhaustion() -> None:
     req_recover = PipelineRequest(
         task_type="generate",
         raw_input="Generate discount logic [SIMULATE_RETRY_ONCE]",
-        model_name="GLM-5.4",
+        model_name="openai/gpt-oss-120b",
         use_mock=True,
         max_retries=2,
     )
@@ -101,7 +101,7 @@ def test_bounded_retry_recovers_once_and_rejects_on_exhaustion() -> None:
     req_reject = PipelineRequest(
         task_type="generate",
         raw_input="Generate discount logic [FORCE_INVALID_JSON]",
-        model_name="Qwen4-35B-A3B",
+        model_name="openai/gpt-oss-20b",
         use_mock=True,
         max_retries=2,
     )
@@ -113,9 +113,9 @@ def test_bounded_retry_recovers_once_and_rejects_on_exhaustion() -> None:
 
 
 def test_fpt_runner_handles_missing_api_key_gracefully() -> None:
-    runner = FPTModelRunner(api_key="<YOUR_FPT_API_KEY>", base_url="https://token-api.fpt.ai")
+    runner = FPTModelRunner(api_key="<YOUR_GROQ_API_KEY>", base_url="https://api.groq.com/openai/v1")
     bundle = build_prompt("generate", "Write discount function", "v1")
-    resp = runner.generate(bundle, model_name="GLM-5.4")
+    resp = runner.generate(bundle, model_name="openai/gpt-oss-120b")
     assert resp.is_mock is False
     assert resp.raw_text == ""
     assert "FPT_API_KEY" in resp.error
@@ -135,7 +135,7 @@ def test_fpt_runner_live_http_roundtrip_against_local_stub() -> None:
             captured["body"] = json.loads(self.rfile.read(length).decode("utf-8"))
             payload = {
                 "choices": [{"message": {"content": MockModelRunner().generate(
-                    build_prompt("generate", "discount", "v1"), "Qwen4-35B-A3B", "generate"
+                    build_prompt("generate", "discount", "v1"), "openai/gpt-oss-20b", "generate"
                 ).raw_text}}],
                 "usage": {"prompt_tokens": 210, "completion_tokens": 145},
             }
@@ -153,14 +153,14 @@ def test_fpt_runner_live_http_roundtrip_against_local_stub() -> None:
     try:
         runner = FPTModelRunner(api_key="mock-test-token-only", base_url=f"http://127.0.0.1:{port}/v1")
         bundle = build_prompt("generate", "Write calculate_discount", "v1")
-        resp = runner.generate(bundle, model_name="Qwen4-35B-A3B")
+        resp = runner.generate(bundle, model_name="openai/gpt-oss-20b")
         assert resp.error == ""
         assert resp.is_mock is False
         assert resp.input_tokens == 210
         assert resp.output_tokens == 145
         assert captured["auth"] == "Bearer mock-test-token-only"
         assert captured["path"] in ("/v1/chat/completions", "/chat/completions")
-        assert captured["body"]["model"] == "Qwen4-35B-A3B"
+        assert captured["body"]["model"] == "openai/gpt-oss-20b"
     finally:
         server.shutdown()
         server.server_close()
@@ -189,7 +189,7 @@ def test_fpt_runner_retries_on_transient_529() -> None:
                 return
             payload = {
                 "choices": [{"message": {"content": MockModelRunner().generate(
-                    build_prompt("generate", "discount", "v1"), "GLM-5.4", "generate"
+                    build_prompt("generate", "discount", "v1"), "openai/gpt-oss-120b", "generate"
                 ).raw_text}}],
                 "usage": {"prompt_tokens": 100, "completion_tokens": 90},
             }
@@ -212,7 +212,7 @@ def test_fpt_runner_retries_on_transient_529() -> None:
             backoff_seconds=0.0,
         )
         bundle = build_prompt("generate", "Write calculate_discount", "v1")
-        resp = runner.generate(bundle, model_name="GLM-5.4")
+        resp = runner.generate(bundle, model_name="openai/gpt-oss-120b")
         assert resp.error == ""
         assert calls["count"] == 2
         assert resp.input_tokens == 100
@@ -228,5 +228,5 @@ def test_benchmark_generates_both_markdown_reports(tmp_path: Path) -> None:
     assert ba_report.exists()
     model_text = model_report.read_text(encoding="utf-8")
     ba_text = ba_report.read_text(encoding="utf-8")
-    assert "GLM-5.4" in model_text and "Qwen4-35B-A3B" in model_text
+    assert "openai/gpt-oss-120b" in model_text and "openai/gpt-oss-20b" in model_text
     assert "Before" in ba_text and "After" in ba_text

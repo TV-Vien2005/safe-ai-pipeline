@@ -4,7 +4,7 @@ Control flow:
   Step 1: Input Guard       -> invalid => stop (REJECT)
   Step 2: Classify & Redact -> BLOCKED => stop immediately (REJECT, no LLM call)
   Step 3-4: Prompt Builder  -> load versioned R/C/T + XML template
-  Step 5: Model Runner      -> FPT AI Factory (GLM-5.4 / Qwen4-35B-A3B) or Mock
+  Step 5: Model Runner      -> Groq Cloud API (openai/gpt-oss-120b / openai/gpt-oss-20b) or Mock
   Step 6: JSON Validator    -> invalid => bounded retry (<= max_retries), then REJECT
   Step 7: QA/QC Gate        -> Syntax/Logic + Discount Oracle + Accept/Fix/Reject
   Step 8: Audit Logger      -> write trace + 4-part AI Attribution for 100% of runs
@@ -145,7 +145,7 @@ def run_pipeline(
 
     stopped_at = "json_validator_exhausted" if not validation.is_valid else "completed"
     attribution = AIAttribution(
-        tool_and_model=f"FPT AI Factory ({request.model_name})" if not model_response.is_mock else f"MockRunner ({request.model_name})",
+        tool_and_model=f"Groq Cloud ({request.model_name})" if not model_response.is_mock else f"MockRunner ({request.model_name})",
         purpose=f"Automated coding assistance ({request.task_type}) via template {prompt_bundle.template_id}",
         ai_generated_scope="Structured JSON analysis, explanation, and code proposal",
         human_edited_and_verified=f"Automated JSON schema validation + QA/QC Gate ({qa.decision.value}); human reviewer verifies final output.",

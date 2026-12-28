@@ -24,7 +24,7 @@ def generate_redaction_report(
     samples_path: Path = DEFAULT_SAMPLES_PATH,
     report_path: Path = DEFAULT_REPORT_PATH,
     audit_path: Path = DEFAULT_AUDIT_PATH,
-    model_name: str = "GLM-5.4",
+    model_name: str = "openai/gpt-oss-120b",
     use_mock: bool = True,
 ) -> tuple[Path, list[PipelineResult]]:
     """Run all 10 Session 4 samples through the pipeline and write Markdown evidence."""

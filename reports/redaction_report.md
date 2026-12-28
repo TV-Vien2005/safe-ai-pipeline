@@ -1,6 +1,6 @@
 # Redaction & Safety Classification Report (Auto-Generated)
 
-- **Generated at (UTC):** `2026-12-28T05:54:27.328327+00:00`
+- **Generated at (UTC):** `2026-12-28T09:58:52.801670+00:00`
 - **Source dataset:** `samples/s4_samples.json` (10 mock samples from Session 4)
 - **Execution mode:** `MOCK (offline)`
 - **Audit log:** `reports/audit_log.jsonl`

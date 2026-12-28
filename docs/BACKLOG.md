@@ -1,13 +1,13 @@
 # Product Backlog & Acceptance Criteria — Safe AI Coding Assistant Pipeline
 
 ## 1. Mục tiêu sản phẩm
-Xây dựng hệ thống trợ lý lập trình AI an toàn (CLI 1 lệnh + Web UI) hỗ trợ 3 tác vụ `debug`, `review`, `generate`, tích hợp pipeline 8 bước kiểm soát bảo mật, ép JSON có cấu trúc, kiểm thử nghiệp vụ Discount bằng Test Oracle, so sánh 2 model FPT AI Factory (`GLM-5.4`, `Qwen4-35B-A3B`) và ghi nhật ký Audit + AI Attribution cho 100% lượt chạy.
+Xây dựng hệ thống trợ lý lập trình AI an toàn (CLI 1 lệnh + Web UI) hỗ trợ 3 tác vụ `debug`, `review`, `generate`, tích hợp pipeline 8 bước kiểm soát bảo mật, ép JSON có cấu trúc, kiểm thử nghiệp vụ Discount bằng Test Oracle, so sánh 2 model Groq Cloud (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`) và ghi nhật ký Audit + AI Attribution cho 100% lượt chạy.
 
 ## 2. User Stories (Steps 0–8)
 - **US-01 (Input Guard):** Là Developer, tôi muốn hệ thống kiểm tra tính hợp lệ của tác vụ (`debug`/`review`/`generate`), input rỗng và giới hạn token trước khi xử lý, để tránh lỗi và lãng phí chi phí token.
 - **US-02 (Classify & Redact):** Là Security Engineer, tôi muốn hệ thống tự động phân loại input (`SAFE` / `REDACTED` / `BLOCKED`), ẩn danh PII/IP/URL nội bộ thành `<PLACEHOLDER>` và dừng ngay pipeline khi gặp secrets/credentials, để không rò rỉ dữ liệu nhạy cảm lên LLM.
 - **US-03 (Prompt Builder & Library):** Là Engineer, tôi muốn tái sử dụng ≥ 3 prompt template có phiên bản theo chuẩn Role/Context/Task + XML delimiters (kèm đối chiếu Before/After), để đầu ra nhất quán.
-- **US-04 (Model Runner):** Là Tech Lead, tôi muốn chạy benchmark song song ≥ 2 model (`GLM-5.4`, `Qwen4-35B-A3B`) qua `.env` và có chế độ `--mock` cho test tự động, để so sánh chất lượng mà không lộ API key.
+- **US-04 (Model Runner):** Là Tech Lead, tôi muốn chạy benchmark song song ≥ 2 model (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`) qua `.env` và có chế độ `--mock` cho test tự động, để so sánh chất lượng mà không lộ API key.
 - **US-05 (Structured Output Validator):** Là Backend Engineer, tôi muốn kiểm tra JSON theo schema (bắt đủ 4 lỗi `syntax`, `missing_field`, `enum`, `length`) và retry giới hạn tối đa 2 lần trước khi `REJECT`, để code backend parse an toàn.
 - **US-06 (QA/QC Gate & Discount Oracle):** Là QA Engineer, tôi muốn mọi code Discount do AI sinh/sửa được chạy tự động qua bộ test mốc biên (`âm`, `0`, `999.999`, `1tr`, `5tr`, `10tr`, 4 ngày lễ, `cap 18%`, `round down`), phân loại `Syntax`/`Logic` và ra quyết định `ACCEPT`/`FIX`/`REJECT`.
 - **US-07 (Audit & AI Attribution):** Là Reviewer/Mentor, tôi muốn 100% lượt chạy đều được lưu log truy vết và AI Attribution (4 thành phần), đồng thời mọi báo cáo trong `reports/` do pipeline tự sinh.

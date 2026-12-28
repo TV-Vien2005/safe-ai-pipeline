@@ -1,10 +1,10 @@
 """Automated benchmark generator for Dat's evidence reports:
-- reports/model_comparison.md   (GLM-5.4 vs Qwen4-35B-A3B across generate/debug/review)
+- reports/model_comparison.md   (openai/gpt-oss-120b vs openai/gpt-oss-20b across generate/debug/review)
 - reports/prompt_before_after.md (Unstructured Before prompt vs R/C/T+XML+Schema After prompt)
 
 Usage:
     python -m src.runner.benchmark --mock   # offline reproducible run
-    python -m src.runner.benchmark --live   # live FPT AI Factory run (requires FPT_API_KEY in .env)
+    python -m src.runner.benchmark --live   # live Groq API run (requires FPT_API_KEY in .env)
 """
 
 from __future__ import annotations
@@ -143,7 +143,7 @@ def generate_reports(
     reports_dir.mkdir(parents=True, exist_ok=True)
     cases = load_before_after_cases()
     timestamp = utc_now_iso()
-    mode_label = "OFFLINE MOCK (`--mock`)" if use_mock else "LIVE FPT AI FACTORY (`--live`)"
+    mode_label = "OFFLINE MOCK (`--mock`)" if use_mock else "LIVE GROQ API (`--live`)"
 
     # 1. Model comparison across generate / debug / review using After (v1) templates
     model_rows: list[dict[str, Any]] = []
@@ -179,7 +179,7 @@ def generate_reports(
         )
 
     model_md = [
-        "# Model Comparison Report (`GLM-5.4` vs `Qwen4-35B-A3B`)",
+        "# Model Comparison Report (`openai/gpt-oss-120b` vs `openai/gpt-oss-20b`)",
         "",
         f"- **Generated at (UTC):** `{timestamp}`",
         f"- **Execution mode:** {mode_label}",
@@ -209,8 +209,8 @@ def generate_reports(
 
     # 2. Prompt Before vs After comparison (v0 unstructured vs v1 R/C/T + XML + Schema)
     ba_rows: list[dict[str, Any]] = []
-    # Prefer Qwen4-35B-A3B if available since GLM-5.4 sees higher 529 load on free tier, or fallback cleanly
-    primary_model = "Qwen4-35B-A3B" if "Qwen4-35B-A3B" in models else models[0]
+    # Prefer openai/gpt-oss-20b (fast 20B model) for Before/After comparison, or fallback cleanly
+    primary_model = "openai/gpt-oss-20b" if "openai/gpt-oss-20b" in models else models[0]
     for case in cases:
         before_bundle = build_naive_before_prompt(case["task_type"], case["before_prompt"])
         after_bundle = build_prompt(case["task_type"], case["input_text"], template_version="v1")
@@ -270,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Dat's Model Comparison & Prompt Before/After Benchmarks")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--mock", action="store_true", help="Run offline deterministic MockModelRunner")
-    mode.add_argument("--live", action="store_true", help="Run against live FPT AI Factory API (.env)")
+    mode.add_argument("--live", action="store_true", help="Run against live Groq Cloud API (.env)")
     args = parser.parse_args(argv)
 
     use_mock = not args.live

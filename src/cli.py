@@ -1,7 +1,7 @@
 """CLI entrypoint for Safe AI Coding Assistant Pipeline (Owner: Vien).
 
 Single-run example:
-    python -m src.cli --task generate --input "Viết hàm calculate_discount" --model GLM-5.4 --mock --oracle
+    python -m src.cli --task generate --input "Viết hàm calculate_discount" --model openai/gpt-oss-120b --mock --oracle
 
 Batch redaction evidence example (auto-generates reports/redaction_report.md):
     python -m src.cli --batch-redaction --mock
@@ -25,7 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Safe AI Coding Assistant Pipeline CLI")
     parser.add_argument("--task", choices=["debug", "review", "generate"], help="Coding task type")
     parser.add_argument("--input", dest="raw_input", help="Developer prompt or code snippet")
-    parser.add_argument("--model", default="GLM-5.4", help="LLM model name (GLM-5.4 or Qwen4-35B-A3B)")
+    parser.add_argument("--model", default="openai/gpt-oss-120b", help="LLM model name (openai/gpt-oss-120b or openai/gpt-oss-20b)")
     parser.add_argument("--template-version", default="v1", help="Prompt template version")
     parser.add_argument("--mock", action="store_true", help="Run with offline MockModelRunner (no API key needed)")
     parser.add_argument("--oracle", action="store_true", help="Run Discount Business Logic Test Oracle")

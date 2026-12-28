@@ -429,14 +429,14 @@ with st.sidebar:
     st.divider()
     st.subheader("Cấu hình pipeline")
     task_type = st.selectbox("Task", ("debug", "review", "generate"), key="task_type_select")
-    model_name = st.selectbox("Model", ("GLM-5.4", "Qwen4-35B-A3B"))
+    model_name = st.selectbox("Model", ("openai/gpt-oss-120b", "openai/gpt-oss-20b"))
     use_mock = st.checkbox("Use offline mock runner", value=True)
     run_oracle = st.checkbox("Run Discount Test Oracle", key="run_oracle_checkbox")
     max_retries = st.number_input("Maximum JSON retries", min_value=0, max_value=5, value=2)
     if use_mock:
         st.caption("Chế độ Mock (offline, không cần API key).")
     else:
-        st.caption("Chế độ LIVE (gọi FPT AI Factory qua FPT_API_KEY trong .env).")
+        st.caption("Chế độ LIVE (gọi Groq Cloud API qua FPT_API_KEY trong .env).")
 
     st.divider()
     st.subheader("Báo cáo")
