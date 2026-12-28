@@ -7,6 +7,8 @@ from src.guard.input_guard import check_input
 from src.models import Decision, PipelineRequest, RiskLevel
 from src.pipeline import run_pipeline
 from src.redact.redactor import classify_and_redact
+from src.audit.audit_logger import load_audit_records, summarize_audit
+from src.redact.report_generator import generate_redaction_report
 
 SAMPLES_PATH = Path("samples/s4_samples.json")
 
@@ -105,3 +107,26 @@ def test_redacted_and_safe_samples_complete_pipeline(tmp_path):
         assert result.redaction.risk_level == expected_risk
         assert result.model_response is not None
         assert result.final_decision == Decision.ACCEPT
+def test_batch_redaction_report_auto_generated(tmp_path):
+    report_file = tmp_path / "redaction_report.md"
+    audit_file = tmp_path / "audit_log.jsonl"
+
+    out_path, results = generate_redaction_report(
+        report_path=report_file,
+        audit_path=audit_file,
+        use_mock=True,
+    )
+
+    assert out_path.exists()
+    assert len(results) == 10
+    content = out_path.read_text(encoding="utf-8")
+    for idx in range(1, 11):
+        assert f"M{idx:02d}" in content
+    assert "3 / 3 (100%)" in content
+
+    records = load_audit_records(audit_file)
+    assert len(records) == 10
+    summary = summarize_audit(records)
+    assert summary["attribution_coverage_pct"] == 100.0
+    assert summary["risk_levels"]["BLOCKED"] == 3
+    assert summary["decisions"]["REJECT"] == 3
