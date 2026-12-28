@@ -23,11 +23,13 @@ from src.models import (
     ErrorCategory,
     PipelineRequest,
     PipelineResult,
+    QAResult,
     RiskLevel,
     utc_now_iso,
 )
 from src.prompt.prompt_builder import build_prompt, build_retry_prompt
 from src.qa.qa_gate import evaluate_qa
+from src.qa.reporting import generate_evidence_reports
 from src.redact.redactor import classify_and_redact
 from src.runner.model_runner import run_model
 from src.validator.json_validator import validate_output
@@ -44,6 +46,7 @@ def run_pipeline(
     def _finalize(result: PipelineResult) -> PipelineResult:
         if audit_path is not None:
             log_audit(result, audit_path=audit_path)
+        generate_evidence_reports()
         return result
 
     # Step 1: Input Guard
@@ -55,6 +58,13 @@ def run_pipeline(
                 timestamp=timestamp,
                 request=request,
                 guard=guard,
+                qa=QAResult(
+                    error_category=ErrorCategory.SYNTAX,
+                    decision=Decision.REJECT,
+                    reason=guard.error_message,
+                    syntax_status="NOT_RUN",
+                    logic_status="NOT_RUN",
+                ),
                 final_decision=Decision.REJECT,
                 error_category=ErrorCategory.SYNTAX,
                 stopped_at="input_guard",
@@ -77,6 +87,13 @@ def run_pipeline(
                 request=request,
                 guard=guard,
                 redaction=redaction,
+                qa=QAResult(
+                    error_category=ErrorCategory.LOGIC,
+                    decision=Decision.REJECT,
+                    reason=redaction.blocked_reason,
+                    syntax_status="NOT_RUN",
+                    logic_status="NOT_RUN",
+                ),
                 final_decision=Decision.REJECT,
                 error_category=ErrorCategory.LOGIC,
                 stopped_at="redact_blocked",

@@ -134,6 +134,8 @@ class QAResult:
     oracle_passed: bool | None = None
     oracle_results: list[OracleCaseResult] = field(default_factory=list)
     reason: str = ""
+    syntax_status: str = "NOT_RUN"
+    logic_status: str = "NOT_RUN"
 
 
 @dataclass

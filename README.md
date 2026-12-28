@@ -34,6 +34,20 @@ pytest -v
 ```powershell
 streamlit run app.py
 ```
+The UI calls `src.pipeline.run_pipeline` directly. Select a task and model, load one of the
+safe/redacted/blocked demo inputs, then inspect Redact, Structured JSON, QA Gate, and Audit Log.
+The current model runner returns its offline mock response.
+
+Each pipeline run also regenerates:
+
+- `reports/json_validation_report.md`
+- `reports/qa_report.md`
+- `reports/audit_log.jsonl`
+
+### Run Step 6/7 Tests
+```powershell
+pytest -q tests/test_validator_qa.py
+```
 
 ## 2. Team Ownership & Git Workflow
 
