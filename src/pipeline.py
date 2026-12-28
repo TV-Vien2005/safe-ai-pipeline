@@ -29,7 +29,6 @@ from src.models import (
 )
 from src.prompt.prompt_builder import build_prompt, build_retry_prompt
 from src.qa.qa_gate import evaluate_qa
-from src.qa.reporting import generate_evidence_reports
 from src.redact.redactor import classify_and_redact
 from src.runner.model_runner import run_model
 from src.validator.json_validator import validate_output
@@ -46,7 +45,6 @@ def run_pipeline(
     def _finalize(result: PipelineResult) -> PipelineResult:
         if audit_path is not None:
             log_audit(result, audit_path=audit_path)
-        generate_evidence_reports()
         return result
 
     # Step 1: Input Guard

@@ -38,11 +38,13 @@ The UI calls `src.pipeline.run_pipeline` directly. Select a task and model, load
 safe/redacted/blocked demo inputs, then inspect Redact, Structured JSON, QA Gate, and Audit Log.
 The current model runner returns its offline mock response.
 
-Each pipeline run also regenerates:
+Each CLI or Web UI run refreshes the generated validation and QA reports:
 
 - `reports/json_validation_report.md`
 - `reports/qa_report.md`
-- `reports/audit_log.jsonl`
+
+Pipeline runs write `reports/audit_log.jsonl` when an audit path is configured.
+Direct calls to `run_pipeline()` do not regenerate the validation and QA reports.
 
 ### Run Step 6/7 Tests
 ```powershell

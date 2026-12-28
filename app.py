@@ -8,14 +8,15 @@ import streamlit as st
 
 from src.models import PipelineRequest
 from src.pipeline import run_pipeline
+from src.qa.reporting import generate_evidence_reports
 
 AUDIT_PATH = Path("reports/audit_log.jsonl")
 JSON_REPORT_PATH = Path("reports/json_validation_report.md")
 QA_REPORT_PATH = Path("reports/qa_report.md")
 DEMO_INPUTS = {
     "Safe": "Generate a Python function that returns the larger of two integers.",
-    "Redacted": "Review this request for dev@example.com; API_KEY=demo-token-123456.",
-    "Blocked": "CONFIDENTIAL: summarize the production customer database dump.",
+    "Redacted": "Review this request for dev@example.com; call 0912345678.",
+    "Blocked": 'Please review this code: API_KEY = "sk-demo-9f8e7d6c5b4a3210".',
 }
 
 st.set_page_config(page_title="Safe AI Coding Assistant", layout="wide")
@@ -637,6 +638,7 @@ if run_clicked:
     )
     with st.spinner("Đang chạy toàn bộ pipeline..."):
         result = run_pipeline(request)
+        generate_evidence_reports()
     result_data = result.to_dict()
     st.session_state["pipeline_result"] = result_data
     st.session_state["pipeline_history"].insert(0, result_data)

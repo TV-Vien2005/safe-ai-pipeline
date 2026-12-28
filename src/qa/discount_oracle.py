@@ -8,6 +8,19 @@ from typing import Any
 
 from src.models import OracleCaseResult
 
+
+def _safe_import(
+    name: str,
+    globals: dict[str, Any] | None = None,
+    locals: dict[str, Any] | None = None,
+    fromlist: tuple[str, ...] = (),
+    level: int = 0,
+) -> Any:
+    if name == "math" and not fromlist and level == 0:
+        return math
+    raise ImportError("Only plain 'import math' is allowed.")
+
+
 _SAFE_BUILTINS = {
     "ValueError": ValueError,
     "bool": bool,
@@ -18,10 +31,13 @@ _SAFE_BUILTINS = {
     "min": min,
     "round": round,
     "str": str,
+    "__import__": _safe_import,
 }
 _ALLOWED_NODES = {
     ast.Module,
     ast.FunctionDef,
+    ast.Import,
+    ast.alias,
     ast.arguments,
     ast.arg,
     ast.Return,
@@ -46,6 +62,8 @@ _ALLOWED_NODES = {
     ast.Tuple,
     ast.Dict,
     ast.Attribute,
+    ast.Subscript,
+    ast.Slice,
     ast.keyword,
     ast.Eq,
     ast.NotEq,
@@ -86,6 +104,7 @@ _ORACLE_CASES: tuple[tuple[str, int, str, int | type[ValueError]], ...] = (
     ("holiday bonus on 30/04", 1_000_000, "30/04", 100_000),
     ("holiday bonus on 01/05", 1_000_000, "01/05", 100_000),
     ("holiday bonus on 02/09", 1_000_000, "02/09", 100_000),
+    ("holiday date with year", 1_000_000, "02/09/2026", 100_000),
     ("holiday cap at 18%", 10_000_000, "01/01", 1_800_000),
 )
 
@@ -93,11 +112,27 @@ _ORACLE_CASES: tuple[tuple[str, int, str, int | type[ValueError]], ...] = (
 def _validate_candidate(tree: ast.Module) -> str | None:
     if len(list(ast.walk(tree))) > 256:
         return "Candidate exceeds the allowed syntax complexity."
-    for node in ast.walk(tree):
+    nodes = list(ast.walk(tree))
+    imports = [node for node in nodes if isinstance(node, ast.Import)]
+    if len(imports) > 1:
+        return "Candidate may import math only once."
+    for import_node in imports:
+        if (
+            len(import_node.names) != 1
+            or import_node.names[0].name != "math"
+            or import_node.names[0].asname is not None
+        ):
+            return "Import is restricted to plain 'import math'."
+
+    for node in nodes:
         if type(node) not in _ALLOWED_NODES:
             return f"Unsupported Python syntax: {type(node).__name__}."
-        if isinstance(node, ast.Attribute) and node.attr != "strip":
-            return "Only the string .strip() method is allowed."
+        if isinstance(node, ast.Attribute):
+            if node.attr == "floor":
+                if not isinstance(node.value, ast.Name) or node.value.id != "math":
+                    return "Only math.floor and the string .strip() method are allowed."
+            elif node.attr != "strip":
+                return "Only math.floor and the string .strip() method are allowed."
         if isinstance(node, ast.Name) and node.id.startswith("__"):
             return "Dunder names are not allowed."
         if isinstance(node, ast.Constant):
@@ -109,9 +144,13 @@ def _validate_candidate(tree: ast.Module) -> str | None:
             if isinstance(value, float) and not math.isfinite(value):
                 return "Non-finite floating point constants are not allowed."
 
-    if len(tree.body) != 1 or not isinstance(tree.body[0], ast.FunctionDef):
+    functions = [node for node in tree.body if isinstance(node, ast.FunctionDef)]
+    if (
+        len(functions) != 1
+        or any(not isinstance(node, (ast.FunctionDef, ast.Import)) for node in tree.body)
+    ):
         return "Candidate must contain only calculate_discount(...)."
-    function = tree.body[0]
+    function = functions[0]
     if function.name != "calculate_discount" or function.decorator_list:
         return "Candidate must define undecorated calculate_discount(...)."
     args = function.args
@@ -128,11 +167,15 @@ def _validate_candidate(tree: ast.Module) -> str | None:
         return "Function signature must be calculate_discount(order_value, order_date='01/02')."
 
     allowed_names = set(_SAFE_BUILTINS) | {"order_value", "order_date"}
+    if imports:
+        allowed_names.add("math")
     local_names = {
         node.id
         for node in ast.walk(function)
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
     }
+    if "math" in local_names:
+        return "The math module cannot be reassigned."
     for node in ast.walk(function):
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
             if node.id not in allowed_names | local_names:
@@ -141,8 +184,11 @@ def _validate_candidate(tree: ast.Module) -> str | None:
             if isinstance(node.func, ast.Name) and node.func.id not in _SAFE_BUILTINS:
                 return f"Call to '{node.func.id}' is not allowed."
             if isinstance(node.func, ast.Attribute):
-                if node.func.attr != "strip":
-                    return "Only the string .strip() method is allowed."
+                if node.func.attr == "floor":
+                    if not isinstance(node.func.value, ast.Name) or node.func.value.id != "math":
+                        return "Only math.floor and the string .strip() method are allowed."
+                elif node.func.attr != "strip":
+                    return "Only math.floor and the string .strip() method are allowed."
             elif not isinstance(node.func, ast.Name):
                 return "Indirect function calls are not allowed."
     return None

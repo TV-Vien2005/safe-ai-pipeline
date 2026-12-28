@@ -6,7 +6,7 @@ from src.qa.discount_oracle import run_discount_oracle
 from src.qa.qa_gate import evaluate_qa
 from src.qa.reporting import generate_evidence_reports
 from src.redact.redactor import classify_and_redact
-from src.runner.model_runner import MOCK_DISCOUNT_CODE
+from src.runner.model_runner import CANONICAL_DISCOUNT_CODE
 from src.models import PipelineRequest
 from src.validator.json_validator import validate_output
 
@@ -45,7 +45,7 @@ def test_validator_accepts_valid_schema_output():
 
 
 def test_discount_oracle_checks_required_boundaries_and_holidays():
-    passed, results = run_discount_oracle(MOCK_DISCOUNT_CODE)
+    passed, results = run_discount_oracle(CANONICAL_DISCOUNT_CODE)
     assert passed
     assert len(results) >= 15
     assert all(result.passed for result in results)
@@ -60,6 +60,40 @@ def test_discount_oracle_rejects_unsafe_candidate_without_running_it():
     assert not passed
     assert results[0].case_name == "candidate rejected"
     assert "Import" in results[0].error
+
+
+def test_discount_oracle_allows_date_slices_and_math_floor():
+    code = (
+        "import math\n"
+        "def calculate_discount(order_value, order_date='01/02'):\n"
+        "    if order_value < 0:\n"
+        "        raise ValueError('negative')\n"
+        "    if order_value < 1_000_000:\n"
+        "        rate = 0\n"
+        "    elif order_value < 5_000_000:\n"
+        "        rate = 5\n"
+        "    elif order_value < 10_000_000:\n"
+        "        rate = 10\n"
+        "    else:\n"
+        "        rate = 15\n"
+        "    holidays = {'01/01', '30/04', '01/05', '02/09'}\n"
+        "    if order_value >= 1_000_000 and order_date[:5] in holidays:\n"
+        "        rate += 5\n"
+        "    rate = min(rate, 18)\n"
+        "    return math.floor(order_value * rate / 100)\n"
+    )
+
+    passed, results = run_discount_oracle(code)
+
+    assert passed
+    assert all(result.passed for result in results)
+
+    unsafe_code = code.replace("math.floor", "math.sqrt")
+    passed, results = run_discount_oracle(unsafe_code)
+
+    assert not passed
+    assert results[0].case_name == "candidate rejected"
+    assert "math.floor" in results[0].error
 
 
 def test_qa_gate_labels_syntax_logic_and_decisions():
@@ -93,7 +127,7 @@ def test_qa_gate_labels_syntax_logic_and_decisions():
     assert broken_logic.decision is Decision.FIX
 
     accepted = evaluate_qa(
-        validate_output(json.dumps(valid_payload(MOCK_DISCOUNT_CODE))),
+        validate_output(json.dumps(valid_payload(CANONICAL_DISCOUNT_CODE))),
         run_oracle=True,
     )
     assert accepted.error_category is ErrorCategory.NONE
@@ -106,19 +140,21 @@ def test_redaction_demo_cases_and_blocked_pipeline(tmp_path):
     safe = classify_and_redact("Generate a Python helper function.")
     assert safe.risk_level.value == "SAFE"
 
-    redacted = classify_and_redact("Contact dev@example.com; API_KEY=demo-token-123456.")
+    redacted = classify_and_redact("Contact dev@example.com; call 0912345678.")
     assert redacted.risk_level.value == "REDACTED"
-    assert "dev@example.com" not in redacted.redacted_text
-    assert "demo-token-123456" not in redacted.redacted_text
+    assert "<CUSTOMER_EMAIL>" in redacted.redacted_text
+    assert "<PHONE_NUMBER>" in redacted.redacted_text
 
-    blocked = classify_and_redact("CONFIDENTIAL: summarize the production customer database dump.")
+    blocked_input = 'Please review this code: API_KEY = "sk-demo-9f8e7d6c5b4a3210".'
+    blocked = classify_and_redact(blocked_input)
     assert blocked.risk_level.value == "BLOCKED"
-    assert not blocked.redacted_text
+    assert "<BLOCKED_API_KEY>" in blocked.redacted_text
+    assert "sk-demo-9f8e7d6c5b4a3210" not in blocked.redacted_text
 
     result = run_pipeline(
         PipelineRequest(
             task_type="generate",
-            raw_input="CONFIDENTIAL: summarize the production customer database dump.",
+            raw_input=blocked_input,
             use_mock=True,
         ),
         audit_path=tmp_path / "audit.jsonl",
@@ -128,6 +164,7 @@ def test_redaction_demo_cases_and_blocked_pipeline(tmp_path):
     assert result.qa is not None
     assert result.qa.syntax_status == "NOT_RUN"
     assert result.qa.logic_status == "NOT_RUN"
+    assert result.model_response is None
 
     guard_result = run_pipeline(
         PipelineRequest(task_type="unknown", raw_input="A request."),
@@ -144,3 +181,15 @@ def test_reports_are_generated(tmp_path):
     assert qa_report.exists()
     assert "missing_field" in validator_report.read_text(encoding="utf-8")
     assert "Syntax" in qa_report.read_text(encoding="utf-8")
+
+
+def test_pipeline_does_not_generate_evidence_reports(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    result = run_pipeline(
+        PipelineRequest(task_type="unknown", raw_input="A request."),
+        audit_path=None,
+    )
+
+    assert result.stopped_at == "input_guard"
+    assert not (tmp_path / "reports").exists()

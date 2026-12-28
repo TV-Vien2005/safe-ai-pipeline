@@ -9,7 +9,7 @@ from typing import Any
 
 from src.models import Decision, ValidationResult
 from src.qa.qa_gate import evaluate_qa
-from src.runner.model_runner import MOCK_DISCOUNT_CODE
+from src.runner.model_runner import CANONICAL_DISCOUNT_CODE
 from src.validator.json_validator import validate_output
 
 
@@ -91,7 +91,7 @@ def generate_evidence_reports(reports_dir: Path = Path("reports")) -> tuple[Path
             ),
             True,
         ),
-        ("All discount cases pass", validate_output(json.dumps(_payload(MOCK_DISCOUNT_CODE))), True),
+        ("All discount cases pass", validate_output(json.dumps(_payload(CANONICAL_DISCOUNT_CODE))), True),
         ("Valid non-discount output", validate_output(json.dumps(_payload())), False),
     ]
     qa_rows: list[list[str]] = []

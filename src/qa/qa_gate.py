@@ -57,13 +57,17 @@ def evaluate_qa(
 
     return QAResult(
         error_category=ErrorCategory.NONE,
-        decision=Decision.ACCEPT,
+        decision=Decision.FIX if retry_count else Decision.ACCEPT,
         oracle_passed=oracle_passed,
         oracle_results=oracle_results,
         syntax_status=syntax_status,
         logic_status="PASS" if run_oracle else "NOT_RUN",
         reason=(
-            "Passed JSON schema and Python syntax validation"
+            (
+                "Passed JSON schema and Python syntax validation after a retry"
+                if retry_count
+                else "Passed JSON schema and Python syntax validation"
+            )
             + (" and Discount Oracle." if run_oracle else ".")
         ),
     )
